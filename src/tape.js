@@ -53,6 +53,9 @@ export function param(rows, cols, std, rand) {
 export function constant(rows, cols, value) {
   const t = zeros(rows, cols);
   t.data.fill(value);
+  // Gains and biases are not decayed: pulling a layer-norm gain toward zero
+  // fights the normalisation it exists to provide.
+  t.noDecay = true;
   return t;
 }
 
@@ -373,7 +376,7 @@ export class Adam {
     for (let k = 0; k < this.params.length; k++) {
       const p = this.params[k], m = this.m[k], v = this.v[k];
       for (let i = 0; i < p.data.length; i++) {
-        const g = p.grad[i] * clip + this.wd * p.data[i];
+        const g = p.grad[i] * clip + (p.noDecay ? 0 : this.wd * p.data[i]);
         m[i] = this.b1 * m[i] + (1 - this.b1) * g;
         v[i] = this.b2 * v[i] + (1 - this.b2) * g * g;
         p.data[i] -= this.lr * (m[i] / bc1) / (Math.sqrt(v[i] / bc2) + this.eps);

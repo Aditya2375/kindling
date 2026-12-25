@@ -360,3 +360,14 @@ footer a:hover { color: var(--ember); border-bottom-color: var(--ember); }
 
 #attn-tokens b { font-weight: 400; padding: 1px 1px; }
 #attn-tokens b:hover { background: rgba(184, 64, 26, 0.12); }
+
+.hero-caption {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--ink-faint);
+  letter-spacing: 0.02em;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule-soft);
+}

@@ -217,11 +217,20 @@ worker.onmessage = (ev) => {
       $('#stat-params').textContent = fmt(msg.params);
       $('#stat-vocab').textContent = String(msg.vocab);
       $('#stat-ctx').textContent = String(msg.config.ctx);
+      const v1 = document.getElementById('train-vocab');
+      const v2 = document.getElementById('train-vocab2');
+      if (v1) v1.textContent = String(msg.vocab);
+      if (v2) v2.textContent = String(msg.vocab);
       $('#gen-btn').disabled = false;
       $('#train-btn').disabled = false;
       if (msg.trainedStep) {
+        const caption = document.getElementById('hero-caption');
+        if (caption) {
+          caption.textContent = `sampled at loss ${Number(msg.trainedLoss).toFixed(2)} after ${fmt(msg.trainedStep)} steps: it has learned words and punctuation, not sentences. Start a longer run below.`;
+        }
+        const chars = msg.trainedChars ? `${fmt(msg.trainedChars)}-character` : '';
         $('#trained-note').textContent =
-          `The shipped weights: ${fmt(msg.trainedStep)} steps, final loss ${Number(msg.trainedLoss).toFixed(3)}, trained on this page's 310,003-character corpus on a laptop CPU.`;
+          `The shipped weights: ${fmt(msg.trainedStep)} steps, final loss ${Number(msg.trainedLoss).toFixed(3)}, trained on this page's ${chars} corpus on one laptop core.`;
       }
       requestGeneration({ prompt: 'It is a truth universally acknowledged', temp: 0.78, topK: 40, max: 96, target: 'hero' });
       requestAttention();

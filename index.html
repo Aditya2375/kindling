@@ -31,8 +31,8 @@
       <p class="lede">
         kindling is a character-level transformer built from nothing: the forward pass,
         the backward pass, Adam, the sampler. No framework, no API key, no server.
-        The weights on the right were trained on a laptop CPU for an hour. You can start
-        a fresh run below and watch the loss fall in real time.
+        The weights on the right were trained on a laptop CPU, from nothing, on the
+        text of one novel. You can start a fresh run below and watch the loss fall in real time.
       </p>
       <div class="facts">
         <span>parameters <b id="stat-params">—</b></span>
@@ -43,6 +43,7 @@
     </div>
     <div class="hero-sample">
       <p id="hero-text"></p>
+      <div class="hero-caption" id="hero-caption"></div>
     </div>
   </section>
 
@@ -85,8 +86,8 @@
       <div>
         <h2>Gradient descent, running in a web worker.</h2>
         <p>
-          A fresh model starts with random weights and a loss near <code>4.5</code> (uniform guessing over
-          93 characters is <code>ln 93 ≈ 4.53</code>). Every step reads a batch of random 64-character
+          A fresh model starts with random weights and a loss near <code>4.4</code> (uniform guessing over
+          <span id="train-vocab">—</span> characters is <code>ln <span id="train-vocab2">—</span></code>). Every step reads a batch of random 64-character
           windows, computes the loss, backpropagates through every layer, and nudges each of the
           <span id="train-params">—</span> weights with Adam. Nothing is simulated.
         </p>
@@ -235,7 +236,7 @@
       <div class="step">
         <div class="n">what it cannot do</div>
         <h3>It is 350,784 weights</h3>
-        <p>It learns spelling, punctuation, sentence shape and the rhythm of 19th-century prose. It does not reason, answer questions, or know facts. That is the honest ceiling at this size.</p>
+        <p>It learns spelling, punctuation, sentence shape and the rhythm of the novel it read. It does not reason, answer questions, or know facts. That is the honest ceiling at this size.</p>
       </div>
       <div class="step">
         <div class="n">how it is checked</div>
@@ -246,7 +247,7 @@
   </section>
 
   <footer>
-    <div>Corpus: <em>Pride and Prejudice</em> and <em>The Adventures of Sherlock Holmes</em>, Project Gutenberg, public domain.</div>
+    <div>Corpus: the first chapters of <em>Pride and Prejudice</em>, Project Gutenberg, public domain.</div>
     <div><a href="https://github.com/Aditya2375/kindling">source</a> · MIT · built by Aditya Kulkarni</div>
   </footer>
 

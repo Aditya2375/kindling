@@ -51,6 +51,7 @@ async function handleInit() {
       config,
       trainedStep: manifest.step || 0,
       trainedLoss: manifest.loss || null,
+      trainedChars: manifest.corpusChars || null,
       source: 'checkpoint',
     });
   } catch (err) {

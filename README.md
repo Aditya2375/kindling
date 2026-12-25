@@ -7,7 +7,7 @@ plain JavaScript you can read in an afternoon.
 **Live:** https://aditya2375.github.io/kindling/
 
 - 350,784 parameters, 3 blocks, 4 heads, context 64
-- 93-character vocabulary, 310,003 characters of public-domain prose
+- 83-character vocabulary, 75,880 characters of public-domain prose (the opening chapters of *Pride and Prejudice*)
 - Ships with a trained checkpoint; a visitor can also start a fresh run and watch the loss fall
 - Every analytic gradient is checked against a numeric one in float64 (`1.1e-8` worst error)
 
@@ -34,7 +34,7 @@ because the page uses a module worker and `fetch`.
 | `src/checkpoint.js` | one flat float32 blob in parameter order, plus a JSON manifest |
 | `tests/gradcheck.mjs` | finite-difference check of every parameter |
 | `tests/train.mjs` | the script that produced the shipped weights |
-| `data/corpus.txt` | 310,003 characters: *Pride and Prejudice* + *Sherlock Holmes* |
+| `data/corpus.txt` | 75,880 characters: the opening chapters of *Pride and Prejudice* |
 
 ## How one forward pass works
 
@@ -81,9 +81,15 @@ Run it with `node tests/gradcheck.mjs`. CI runs it on every push.
 node tests/train.mjs 8000 medium checkpoints/kindling.bin
 ```
 
-8000 steps, batch 4, Adam at 3e-3, about an hour on one laptop core. Loss goes 4.53 → 1.5x.
-The script writes a checkpoint every 500 steps and prints a sample so you can watch it go from
-noise to words to sentences.
+7000 steps, batch 4, Adam with a linear warmup and cosine decay, about an hour on one laptop core.
+The script writes a checkpoint every 500 steps and prints a sample so you can watch it go from noise
+to words to sentences.
+
+Why this corpus size: throughput is the binding constraint, not model size. One core manages about
+500 tokens per second, so an hour buys roughly 2 million tokens. Spread over 310,000 characters that
+is fewer than two passes and the model stalls around loss 2.6, which is bigram level — a bigger
+corpus needs more compute than a laptop tab has. Over 75,880 characters the same hour is about
+twenty-five passes, which is enough for the loss to keep falling and the samples to become words.
 
 ## Limits, stated plainly
 
