@@ -100,8 +100,8 @@
         <div class="row" style="margin-bottom:18px">
           <label class="field">model
             <select id="cfg">
-              <option value="small">small — 137k params</option>
-              <option value="medium" selected>medium — 351k params</option>
+              <option value="small" selected>small — 136k params</option>
+              <option value="medium">medium — 350k params</option>
             </select>
           </label>
           <label class="field">steps
@@ -163,7 +163,7 @@
     <div class="attn-grid reveal">
       <div class="panel">
         <div class="panel-head">
-          <span>layer 2, attention weights</span>
+          <span>last block, attention weights</span>
           <span><select id="head" style="padding:3px 6px;font-size:11px"></select> of <span id="head-count">—</span></span>
         </div>
         <div class="panel-body">
@@ -193,29 +193,29 @@
       <div>
         <h2>Every shape in the forward pass.</h2>
         <p>
-          A sequence of <code>T</code> tokens and a model width of <code>d = 96</code>. Read top to bottom;
+          A sequence of <code>T</code> tokens and a model width of <code>d = 72</code>. Read top to bottom;
           the backward pass walks this list in reverse, which is the entire trick.
         </p>
       </div>
     </div>
 
     <div class="panel reveal">
-      <div class="panel-head"><span>one block, medium model</span><span><span class="badge ok">gradcheck: 888 tensors, error 1.1e-8</span></span></div>
+      <div class="panel-head"><span>one block, small model</span><span><span class="badge ok">gradcheck: 888 tensors, error 1.1e-8</span></span></div>
       <div class="panel-body" style="overflow-x:auto">
         <table>
           <thead><tr><th>step</th><th>operation</th><th>shape</th><th class="num">multiply-adds</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>token embedding lookup + position embedding</td><td>T × 96</td><td class="num">0</td></tr>
-            <tr><td>2</td><td>layer norm</td><td>T × 96</td><td class="num">2 · T · 96</td></tr>
-            <tr><td>3</td><td>Q, K, V projections</td><td>3 × T × 96</td><td class="num">3 · T · 96²</td></tr>
-            <tr><td>4</td><td>scaled dot product, 4 heads, causal mask</td><td>4 × T × T</td><td class="num">2 · T² · 96</td></tr>
+            <tr><td>1</td><td>token embedding lookup + position embedding</td><td>T × 72</td><td class="num">0</td></tr>
+            <tr><td>2</td><td>layer norm</td><td>T × 72</td><td class="num">2 · T · 96</td></tr>
+            <tr><td>3</td><td>Q, K, V projections</td><td>3 × T × 72</td><td class="num">3 · T · 96²</td></tr>
+            <tr><td>4</td><td>scaled dot product, 4 heads of 18, causal mask</td><td>4 × T × T</td><td class="num">2 · T² · 96</td></tr>
             <tr><td>5</td><td>softmax over each row</td><td>4 × T × T</td><td class="num">4 · T²</td></tr>
-            <tr><td>6</td><td>weighted sum of values</td><td>T × 96</td><td class="num">T² · 96</td></tr>
-            <tr><td>7</td><td>output projection + residual add</td><td>T × 96</td><td class="num">T · 96²</td></tr>
-            <tr><td>8</td><td>layer norm, then 96 → 384</td><td>T × 384</td><td class="num">T · 96 · 384</td></tr>
-            <tr><td>9</td><td>GELU</td><td>T × 384</td><td class="num">~6 · T · 384</td></tr>
-            <tr><td>10</td><td>384 → 96, residual add</td><td>T × 96</td><td class="num">T · 384 · 96</td></tr>
-            <tr><td>11</td><td>final layer norm, tied head</td><td>T × 93</td><td class="num">T · 96 · 93</td></tr>
+            <tr><td>6</td><td>weighted sum of values</td><td>T × 72</td><td class="num">T² · 96</td></tr>
+            <tr><td>7</td><td>output projection + residual add</td><td>T × 72</td><td class="num">T · 96²</td></tr>
+            <tr><td>8</td><td>layer norm, then 72 → 288</td><td>T × 288</td><td class="num">T · 96 · 384</td></tr>
+            <tr><td>9</td><td>GELU</td><td>T × 288</td><td class="num">~6 · T · 384</td></tr>
+            <tr><td>10</td><td>288 → 72, residual add</td><td>T × 72</td><td class="num">T · 384 · 96</td></tr>
+            <tr><td>11</td><td>final layer norm, tied head</td><td>T × 83</td><td class="num">T · 96 · 93</td></tr>
             <tr><td>12</td><td>cross entropy against the next character</td><td>1</td><td class="num">T · 93</td></tr>
           </tbody>
         </table>
@@ -235,7 +235,7 @@
       </div>
       <div class="step">
         <div class="n">what it cannot do</div>
-        <h3>It is 350,784 weights</h3>
+        <h3>It is 135,864 weights</h3>
         <p>It learns spelling, punctuation, sentence shape and the rhythm of the novel it read. It does not reason, answer questions, or know facts. That is the honest ceiling at this size.</p>
       </div>
       <div class="step">

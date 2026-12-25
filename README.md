@@ -6,7 +6,7 @@ plain JavaScript you can read in an afternoon.
 
 **Live:** https://aditya2375.github.io/kindling/
 
-- 350,784 parameters, 3 blocks, 4 heads, context 64
+- 135,864 parameters, 2 blocks, 4 heads of 18 channels, context 48
 - 83-character vocabulary, 75,880 characters of public-domain prose (the opening chapters of *Pride and Prejudice*)
 - Ships with a trained checkpoint; a visitor can also start a fresh run and watch the loss fall
 - Every analytic gradient is checked against a numeric one in float64 (`1.1e-8` worst error)
@@ -41,13 +41,13 @@ because the page uses a module worker and `fetch`.
 Tokens are characters. `encode("It is")` gives four integers. Everything after that is
 matrix arithmetic on a `Float32Array`.
 
-1. **Embed.** `wte[id] + wpe[position]` gives a `T × 96` matrix. Both tables are learned.
+1. **Embed.** `wte[id] + wpe[position]` gives a `T × 72` matrix. Both tables are learned.
 2. **Block, three times.**
-   - Layer norm, then three linear projections `Wq`, `Wk`, `Wv` (each `96 × 96`).
-   - Scaled dot product per head: `scores = QKᵀ / √24`, masked so position `t` cannot see
+   - Layer norm, then three linear projections `Wq`, `Wk`, `Wv` (each `72 × 72`).
+   - Scaled dot product per head: `scores = QKᵀ / √18`, masked so position `t` cannot see
      `> t`, softmaxed, multiplied by `V`. Four heads, so four separate 24-wide subspaces.
    - Output projection and a residual add.
-   - Layer norm, up to `384` wide, GELU, back down to `96`, residual add.
+   - Layer norm, up to `288` wide, GELU, back down to `72`, residual add.
 3. **Head.** Final layer norm, then `hidden × wteᵀ` — the output head shares weights with the
    token table, which is what GPT-2 does and saves 8,928 parameters.
 4. **Loss.** Cross entropy against the next character at every position. The average over the
@@ -81,15 +81,20 @@ Run it with `node tests/gradcheck.mjs`. CI runs it on every push.
 node tests/train.mjs 8000 medium checkpoints/kindling.bin
 ```
 
-7000 steps, batch 4, Adam with a linear warmup and cosine decay, about an hour on one laptop core.
+8000 steps, batch 4, Adam with a linear warmup and cosine decay, about twenty minutes on one laptop core.
 The script writes a checkpoint every 500 steps and prints a sample so you can watch it go from noise
 to words to sentences.
 
-Why this corpus size: throughput is the binding constraint, not model size. One core manages about
-500 tokens per second, so an hour buys roughly 2 million tokens. Spread over 310,000 characters that
-is fewer than two passes and the model stalls around loss 2.6, which is bigram level — a bigger
-corpus needs more compute than a laptop tab has. Over 75,880 characters the same hour is about
-twenty-five passes, which is enough for the loss to keep falling and the samples to become words.
+Two numbers drove the shape of this: tokens per second and passes over the text. A character-level
+model learns nothing until it has seen the corpus many times, and one browser-sized core manages
+about 1,400 tokens per second with the small model. So the shipped model is the small one (136k
+parameters, context 48) and the corpus is 75,880 characters, which puts twenty passes inside twenty
+minutes. The medium model (350k parameters, context 64) is still selectable in the page: it learns
+better per token and worse per minute, which is the trade a laptop makes.
+
+A larger corpus was the first thing I tried, and it stalled at loss 2.6, which is bigram level: one
+hour over 310,000 characters is fewer than two passes. That is not a bug in the loop, it is the
+compute budget being smaller than the data.
 
 ## Limits, stated plainly
 

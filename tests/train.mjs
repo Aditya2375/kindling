@@ -22,7 +22,7 @@ if (resume) {
 }
 const peakLr = Number(process.env.PEAK_LR || 1e-3);
 const warmup = 200;
-const opt = new Adam(model.params, { lr: peakLr, weightDecay: 0.01 });
+const opt = new Adam(model.params, { lr: peakLr, weightDecay: Number(process.env.WD || 0.01) });
 const rand = rng(99);
 let best = Infinity;
 const t0 = Date.now();
