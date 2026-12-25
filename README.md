@@ -78,18 +78,21 @@ Run it with `node tests/gradcheck.mjs`. CI runs it on every push.
 ## Reproducing the shipped weights
 
 ```bash
-node tests/train.mjs 8000 medium checkpoints/kindling.bin
+node tests/train.mjs 13180 small checkpoints/kindling.bin
 ```
 
-8000 steps, batch 4, Adam with a linear warmup and cosine decay, about twenty minutes on one laptop core.
-The script writes a checkpoint every 500 steps and prints a sample so you can watch it go from noise
-to words to sentences.
+13,180 steps, batch 4, Adam with a linear warmup and cosine decay: about an hour of one laptop core,
+spread over runs that resume from the checkpoint. The script writes a checkpoint every 200 steps and
+prints a sample so you can watch it go from noise to words to phrases.
+
+Full-pass loss over all 1,580 context windows is **1.2823** (perplexity 3.60). `node tests/eval.mjs small`
+recomputes it from the shipped weights, one forward pass per window, so it carries no sampling noise.
 
 Two numbers drove the shape of this: tokens per second and passes over the text. A character-level
 model learns nothing until it has seen the corpus many times, and one browser-sized core manages
 about 1,400 tokens per second with the small model. So the shipped model is the small one (136k
-parameters, context 48) and the corpus is 75,880 characters, which puts twenty passes inside twenty
-minutes. The medium model (350k parameters, context 64) is still selectable in the page: it learns
+parameters, context 48) and the corpus is 75,880 characters, which puts thirty-three passes inside an
+hour. The medium model (350k parameters, context 64) is still selectable in the page: it learns
 better per token and worse per minute, which is the trade a laptop makes.
 
 A larger corpus was the first thing I tried, and it stalled at loss 2.6, which is bigram level: one
@@ -98,8 +101,9 @@ compute budget being smaller than the data.
 
 ## Limits, stated plainly
 
-- 350k parameters learns spelling, punctuation and sentence rhythm. It does not know facts and
-  cannot answer questions.
+- 136k parameters learns spelling, punctuation, names and the shape of a clause. It does not write
+  sentences yet, does not know facts and cannot answer questions. Loss is still falling about 0.03
+  per thousand steps at 13k, so what is left is compute: more passes over more text, not a setting.
 - Character level, so it is slow per word compared with a BPE tokenizer.
 - Generation re-runs the whole context each step (no KV cache). At this size that is ~40 ms per
   character, which is fast enough to stream and much easier to read.
@@ -115,8 +119,8 @@ compute budget being smaller than the data.
   Pages; the only download is a 1.4 MB weight file.
 - **Why a worker?** Training blocks a thread for ~500 ms per step. In a worker, the page keeps
   painting and the stop button still works.
-- **What would you do next?** KV cache for generation, BPE tokens, and a proper validation
-  split so the reported loss is not just training loss.
+- **What would you do next?** KV cache for generation, BPE tokens, more passes over more text,
+  and a held-out split so the reported loss is not just training loss.
 
 ## Licence
 
