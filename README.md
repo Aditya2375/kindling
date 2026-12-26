@@ -7,7 +7,7 @@ plain JavaScript you can read in an afternoon.
 **Live:** https://aditya2375.github.io/kindling/
 
 - 135,864 parameters, 2 blocks, 4 heads of 18 channels, context 48
-- 83-character vocabulary, 75,880 characters of public-domain prose (the opening chapters of *Pride and Prejudice*)
+- 83-character vocabulary, 75,876 characters of public-domain prose (the opening chapters of *Pride and Prejudice*)
 - Ships with a trained checkpoint; a visitor can also start a fresh run and watch the loss fall
 - Every analytic gradient is checked against a numeric one in float64 (`1.1e-8` worst error)
 
@@ -27,14 +27,14 @@ because the page uses a module worker and `fetch`.
 
 | file | what it does |
 | --- | --- |
-| `src/tape.js` | tensors, twelve ops, each with its own derivative, plus Adam |
+| `src/tape.js` | tensors, nine ops, each with its own derivative, plus Adam |
 | `src/model.js` | the transformer: embeddings, blocks, attention, tied head, sampler |
 | `src/worker.js` | owns the weights; runs training and sampling off the main thread |
 | `src/app.js` | draws the loss curve, the attention grid and the next-character distribution |
 | `src/checkpoint.js` | one flat float32 blob in parameter order, plus a JSON manifest |
 | `tests/gradcheck.mjs` | finite-difference check of every parameter |
 | `tests/train.mjs` | the script that produced the shipped weights |
-| `data/corpus.txt` | 75,880 characters: the opening chapters of *Pride and Prejudice* |
+| `data/corpus.txt` | 75,876 characters: the opening chapters of *Pride and Prejudice* |
 
 ## How one forward pass works
 
@@ -42,14 +42,14 @@ Tokens are characters. `encode("It is")` gives four integers. Everything after t
 matrix arithmetic on a `Float32Array`.
 
 1. **Embed.** `wte[id] + wpe[position]` gives a `T × 72` matrix. Both tables are learned.
-2. **Block, three times.**
+2. **Block, twice.**
    - Layer norm, then three linear projections `Wq`, `Wk`, `Wv` (each `72 × 72`).
    - Scaled dot product per head: `scores = QKᵀ / √18`, masked so position `t` cannot see
-     `> t`, softmaxed, multiplied by `V`. Four heads, so four separate 24-wide subspaces.
+     `> t`, softmaxed, multiplied by `V`. Four heads, so four separate 18-wide subspaces.
    - Output projection and a residual add.
    - Layer norm, up to `288` wide, GELU, back down to `72`, residual add.
 3. **Head.** Final layer norm, then `hidden × wteᵀ` — the output head shares weights with the
-   token table, which is what GPT-2 does and saves 8,928 parameters.
+   token table, which is what GPT-2 does and saves 5,976 parameters (83 × 72).
 4. **Loss.** Cross entropy against the next character at every position. The average over the
    sequence is the number on the chart.
 

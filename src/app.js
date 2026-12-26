@@ -15,6 +15,7 @@ const state = {
   steps: 0,
   lastAttn: null,
   head: 0,
+  batch: 4,
   target: null, // 'hero' | 'panel' — which box the stream goes into
   generating: false,
 };
@@ -140,7 +141,7 @@ function drawAttention() {
   ctx.clearRect(0, 0, size, size);
   const T = attn.T;
   const cell = size / T;
-  const head = state.head;
+  const head = Math.min(state.head, (attn.nHead || 1) - 1);
   for (let r = 0; r < T; r++) {
     let rowMax = 1e-6;
     for (let c = 0; c <= r; c++) rowMax = Math.max(rowMax, attn.probs[(head * T + r) * T + c] || 0);
@@ -217,6 +218,8 @@ worker.onmessage = (ev) => {
       $('#stat-params').textContent = fmt(msg.params);
       $('#stat-vocab').textContent = String(msg.vocab);
       $('#stat-ctx').textContent = String(msg.config.ctx);
+      const tp = document.getElementById('train-params');
+      if (tp) tp.textContent = fmt(msg.params);
       const v1 = document.getElementById('train-vocab');
       const v2 = document.getElementById('train-vocab2');
       if (v1) v1.textContent = String(msg.vocab);
@@ -247,6 +250,8 @@ worker.onmessage = (ev) => {
       break;
     case 'train-start':
       state.params = msg.params;
+      state.config = msg.config;
+      state.batch = Number($('#batch').value) || 4;
       $('#stat-params').textContent = fmt(msg.params);
       $('#train-params').textContent = fmt(msg.params);
       break;
@@ -257,7 +262,9 @@ worker.onmessage = (ev) => {
       setMetric('m-step', fmt(msg.step));
       setMetric('m-loss', msg.loss.toFixed(3));
       setMetric('m-speed', fmt(msg.msPerStep, 0), 'ms');
-      setMetric('m-tps', fmt((state.params * 2) / (msg.msPerStep / 1000) / 1e6, 1), 'MFLOP/s');
+      // forward + backward is about 6 FLOPs per parameter per token
+      const tokens = state.batch * (state.config ? state.config.ctx : 48);
+      setMetric('m-tps', fmt((6 * state.params * tokens) / (msg.msPerStep / 1000) / 1e6, 0), 'MFLOP/s');
       drawLoss();
       break;
     case 'sample':

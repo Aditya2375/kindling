@@ -122,7 +122,8 @@ function attentionInner({ text, layer, head }) {
   const { logits, trace } = model.forward(ids, true);
   const attn = trace[trace.length - 1].attn;
   const T = ids.length;
-  const probs = attn.probs.slice(0, T * T);
+  // every head's weights, not just head 0: the page's head selector indexes into this
+  const probs = attn.probs;
   // top predictions for the next token, from the last position
   const V = tok.vocab;
   const last = (T - 1) * V;

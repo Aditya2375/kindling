@@ -8,10 +8,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="kindling — a language model trained in your browser" />
+<meta property="og:description" content="A character-level transformer written from scratch: forward pass, backward pass, Adam, sampler. Train it in the tab." />
+<meta property="og:url" content="https://aditya2375.github.io/kindling/" />
+<meta name="twitter:card" content="summary" />
 <link rel="stylesheet" href="assets/site.css" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f3eee4'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23b8401a'/%3E%3C/svg%3E" />
 </head>
 <body>
+<noscript><style>.reveal{opacity:1 !important;transform:none !important}</style><p style="padding:24px;font-family:system-ui">kindling needs JavaScript: the model runs in your browser, not on a server.</p></noscript>
 <div class="wrap">
 
   <header class="top">
@@ -87,7 +93,7 @@
         <h2>Gradient descent, running in a web worker.</h2>
         <p>
           A fresh model starts with random weights and a loss near <code>4.4</code> (uniform guessing over
-          <span id="train-vocab">—</span> characters is <code>ln <span id="train-vocab2">—</span></code>). Every step reads a batch of random 64-character
+          <span id="train-vocab">—</span> characters is <code>ln <span id="train-vocab2">—</span></code>). Every step reads a batch of random 48-character
           windows, computes the loss, backpropagates through every layer, and nudges each of the
           <span id="train-params">—</span> weights with Adam. Nothing is simulated.
         </p>
@@ -200,23 +206,23 @@
     </div>
 
     <div class="panel reveal">
-      <div class="panel-head"><span>one block, small model</span><span><span class="badge ok">gradcheck: 888 tensors, error 1.1e-8</span></span></div>
+      <div class="panel-head"><span>one block, small model</span><span><span class="badge ok">gradcheck: 888 weights, error 1.1e-8</span></span></div>
       <div class="panel-body" style="overflow-x:auto">
         <table>
           <thead><tr><th>step</th><th>operation</th><th>shape</th><th class="num">multiply-adds</th></tr></thead>
           <tbody>
             <tr><td>1</td><td>token embedding lookup + position embedding</td><td>T × 72</td><td class="num">0</td></tr>
-            <tr><td>2</td><td>layer norm</td><td>T × 72</td><td class="num">2 · T · 96</td></tr>
-            <tr><td>3</td><td>Q, K, V projections</td><td>3 × T × 72</td><td class="num">3 · T · 96²</td></tr>
-            <tr><td>4</td><td>scaled dot product, 4 heads of 18, causal mask</td><td>4 × T × T</td><td class="num">2 · T² · 96</td></tr>
+            <tr><td>2</td><td>layer norm</td><td>T × 72</td><td class="num">2 · T · 72</td></tr>
+            <tr><td>3</td><td>Q, K, V projections</td><td>3 × T × 72</td><td class="num">3 · T · 72²</td></tr>
+            <tr><td>4</td><td>scaled dot product, 4 heads of 18, causal mask</td><td>4 × T × T</td><td class="num">2 · T² · 72</td></tr>
             <tr><td>5</td><td>softmax over each row</td><td>4 × T × T</td><td class="num">4 · T²</td></tr>
-            <tr><td>6</td><td>weighted sum of values</td><td>T × 72</td><td class="num">T² · 96</td></tr>
-            <tr><td>7</td><td>output projection + residual add</td><td>T × 72</td><td class="num">T · 96²</td></tr>
-            <tr><td>8</td><td>layer norm, then 72 → 288</td><td>T × 288</td><td class="num">T · 96 · 384</td></tr>
-            <tr><td>9</td><td>GELU</td><td>T × 288</td><td class="num">~6 · T · 384</td></tr>
-            <tr><td>10</td><td>288 → 72, residual add</td><td>T × 72</td><td class="num">T · 384 · 96</td></tr>
-            <tr><td>11</td><td>final layer norm, tied head</td><td>T × 83</td><td class="num">T · 96 · 93</td></tr>
-            <tr><td>12</td><td>cross entropy against the next character</td><td>1</td><td class="num">T · 93</td></tr>
+            <tr><td>6</td><td>weighted sum of values</td><td>T × 72</td><td class="num">T² · 72</td></tr>
+            <tr><td>7</td><td>output projection + residual add</td><td>T × 72</td><td class="num">T · 72²</td></tr>
+            <tr><td>8</td><td>layer norm, then 72 → 288</td><td>T × 288</td><td class="num">T · 72 · 288</td></tr>
+            <tr><td>9</td><td>GELU</td><td>T × 288</td><td class="num">~6 · T · 288</td></tr>
+            <tr><td>10</td><td>288 → 72, residual add</td><td>T × 72</td><td class="num">T · 288 · 72</td></tr>
+            <tr><td>11</td><td>final layer norm, tied head</td><td>T × 83</td><td class="num">T · 72 · 83</td></tr>
+            <tr><td>12</td><td>cross entropy against the next character</td><td>1</td><td class="num">T · 83</td></tr>
           </tbody>
         </table>
       </div>
@@ -226,12 +232,12 @@
       <div class="step">
         <div class="n">why from scratch</div>
         <h3>No black box in the stack</h3>
-        <p>There is no ONNX runtime, no WASM build of somebody else's library, no hosted endpoint. Twelve ops, each with a hand-written derivative, in about 900 lines of plain JavaScript.</p>
+        <p>There is no ONNX runtime, no WASM build of somebody else's library, no hosted endpoint. Nine ops, each with a hand-written derivative, in about 1,100 lines of plain JavaScript.</p>
       </div>
       <div class="step">
         <div class="n">what it costs</div>
         <h3>Zero rupees</h3>
-        <p>Static files on GitHub Pages. Training happens on the visitor's CPU. The only download is a 1.4 MB weight file.</p>
+        <p>Static files on GitHub Pages. Training happens on the visitor's CPU. The only download is a 540 KB weight file.</p>
       </div>
       <div class="step">
         <div class="n">what it cannot do</div>
@@ -241,7 +247,7 @@
       <div class="step">
         <div class="n">how it is checked</div>
         <h3>Finite differences</h3>
-        <p>Every analytic gradient is compared against a numeric one: <code>(L(w+ε) − L(w−ε)) / 2ε</code> in float64. 888 tensors, worst error 1.1e-8. It runs in CI on every push.</p>
+        <p>Every analytic gradient is compared against a numeric one: <code>(L(w+ε) − L(w−ε)) / 2ε</code> in float64. 888 weights, worst error 1.1e-8. It runs in CI on every push.</p>
       </div>
     </div>
   </section>

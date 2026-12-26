@@ -292,7 +292,8 @@ canvas { display: block; width: 100%; }
 
 /* ---------- attention ---------- */
 
-.attn-grid { display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: start; }
+.attn-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+.attn-grid > * { min-width: 0; }
 .attn-note { font-size: 14.5px; color: var(--ink-soft); }
 .attn-note h3 { font-family: var(--display); font-size: 20px; font-weight: 500; margin: 0 0 8px; }
 .attn-note p { margin: 0 0 12px; }
@@ -342,7 +343,7 @@ footer a:hover { color: var(--ember); border-bottom-color: var(--ember); }
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; gap: 34px; padding: 48px 0 40px; }
-  .attn-grid { grid-template-columns: 1fr; }
+  .attn-grid { grid-template-columns: minmax(0, 1fr); }
   .metrics { grid-template-columns: repeat(2, 1fr); }
   .steps { grid-template-columns: 1fr; }
   .top nav { display: none; }
