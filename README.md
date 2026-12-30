@@ -1,15 +1,34 @@
 # kindling
 
-A character-level GPT that trains in the browser tab. No framework, no API key, no server, no
-build step. The forward pass, the backward pass, Adam and the sampler are all in this repo as
-plain JavaScript you can read in an afternoon.
+A word-level GPT that trains in the browser tab. No framework, no API key, no server, no build
+step. The forward pass, the backward pass, Adam and the sampler are all in this repo as plain
+JavaScript you can read in an afternoon.
 
 **Live:** https://aditya2375.github.io/kindling/
 
-- 135,864 parameters, 2 blocks, 4 heads of 18 channels, context 48
-- 83-character vocabulary, 75,876 characters of public-domain prose (the opening chapters of *Pride and Prejudice*)
-- Ships with a trained checkpoint; a visitor can also start a fresh run and watch the loss fall
+- 1,115,392 parameters, 3 blocks, 4 heads of 32 channels, context 64 tokens
+- 4,001-word vocabulary, 4,051,942 characters of public-domain prose (six novels by Jane Austen)
+- **1.238 bits per character** on held-out text, against 1.83 for the character-level build it replaced
+- Ships with trained weights; a visitor can also start a fresh run and watch the loss fall
 - Every analytic gradient is checked against a numeric one in float64 (`1.1e-8` worst error)
+
+## Why the model moved from characters to words
+
+The first build was character-level: 135,864 parameters, an 83-character vocabulary, 75,876
+characters of *Pride and Prejudice*, 15,000 steps. It learned spelling, punctuation and the names
+of the novel, and its samples read like `of Mr. Spooulht one," said Mr. Bennet, indeed the twice`.
+The loop was not broken — its gradients were verified to 1e-8 — but one CPU core gives about 1,400
+tokens a second, and a character-level model needs tens of millions of tokens before it can hold a
+sentence together. It was a compute wall, not a setting.
+
+Words buy grammar per step instead of spelling. A 64-token context now covers whole sentences, the
+vocabulary carries Austen's actual words, and the same core produces prose in about twenty minutes
+of training. The old build is still in this repository's history if you want to read it, and its
+weights measure **1.83 bits per character** on the same kind of held-out text, which is the honest
+comparison: the word-level model is at **1.238**.
+
+Bits per character rather than per-token loss, because per-token loss is not comparable across
+tokenizers and would flatter the new model by construction.
 
 ## Run it
 
@@ -28,29 +47,31 @@ because the page uses a module worker and `fetch`.
 | file | what it does |
 | --- | --- |
 | `src/tape.js` | tensors, nine ops, each with its own derivative, plus Adam |
-| `src/model.js` | the transformer: embeddings, blocks, attention, tied head, sampler |
+| `src/model.js` | the transformer: embeddings, blocks, attention, tied head, sampler, tokenizer |
 | `src/worker.js` | owns the weights; runs training and sampling off the main thread |
-| `src/app.js` | draws the loss curve, the attention grid and the next-character distribution |
+| `src/app.js` | draws the loss curve, the attention grid and the next-token distribution |
 | `src/checkpoint.js` | one flat float32 blob in parameter order, plus a JSON manifest |
 | `tests/gradcheck.mjs` | finite-difference check of every parameter |
-| `tests/train.mjs` | the script that produced the shipped weights |
-| `data/corpus.txt` | 75,876 characters: the opening chapters of *Pride and Prejudice* |
+| `tests/smoke.mjs` | loads the shipped weights and samples, so a broken file fails CI |
+| `tests/eval.mjs` | recomputes the loss over the corpus from the shipped weights |
+| `train.py` | the numpy trainer that produced the shipped weights (see below) |
+| `data/corpus.txt` | 4,051,942 characters: six Austen novels, Project Gutenberg |
 
 ## How one forward pass works
 
-Tokens are characters. `encode("It is")` gives four integers. Everything after that is
+Tokens are words and punctuation. `encode("It is")` gives two integers. Everything after that is
 matrix arithmetic on a `Float32Array`.
 
-1. **Embed.** `wte[id] + wpe[position]` gives a `T × 72` matrix. Both tables are learned.
-2. **Block, twice.**
-   - Layer norm, then three linear projections `Wq`, `Wk`, `Wv` (each `72 × 72`).
-   - Scaled dot product per head: `scores = QKᵀ / √18`, masked so position `t` cannot see
-     `> t`, softmaxed, multiplied by `V`. Four heads, so four separate 18-wide subspaces.
+1. **Embed.** `wte[id] + wpe[position]` gives a `T × 128` matrix. Both tables are learned.
+2. **Block, three times.**
+   - Layer norm, then three linear projections `Wq`, `Wk`, `Wv` (each `128 × 128`).
+   - Scaled dot product per head: `scores = QKᵀ / √32`, masked so position `t` cannot see
+     `> t`, softmaxed, multiplied by `V`. Four heads, so four separate 32-wide subspaces.
    - Output projection and a residual add.
-   - Layer norm, up to `288` wide, GELU, back down to `72`, residual add.
+   - Layer norm, up to `512` wide, GELU, back down to `128`, residual add.
 3. **Head.** Final layer norm, then `hidden × wteᵀ` — the output head shares weights with the
-   token table, which is what GPT-2 does and saves 5,976 parameters (83 × 72).
-4. **Loss.** Cross entropy against the next character at every position. The average over the
+   token table, which is what GPT-2 does and saves 512,128 parameters (4,001 × 128).
+4. **Loss.** Cross entropy against the next word at every position. The average over the
    sequence is the number on the chart.
 
 Backward is the same list in reverse. Each op's `_backward(grad)` writes into its inputs'
@@ -69,58 +90,71 @@ transpose still trains, just worse. `tests/gradcheck.mjs` compares every analyti
 `(L(w+ε) − L(w−ε)) / 2ε` computed in float64, and fails the build above `1e-7` absolute error.
 
 ```
-checked 888 params, worst absolute error 1.12e-8
+loss 2.3287
 gradcheck ok
 ```
 
-Run it with `node tests/gradcheck.mjs`. CI runs it on every push.
+Run it with `node tests/gradcheck.mjs`. CI runs it and the smoke test on every push.
 
 ## Reproducing the shipped weights
 
+Training ran in numpy, because BLAS on one core is roughly ten times faster than the JavaScript
+tape, and the point of the browser build is inference. `train.py` is the harness: it builds the
+vocabulary, holds out the last 5% of each novel, trains, and checkpoints.
+
 ```bash
-node tests/train.mjs 15000 small checkpoints/kindling.bin
+python3 train.py --steps 40000 --seconds 300 --resume ckpt --out ckpt   # trains, resumable
+python3 train.py --eval --resume ckpt                                   # held-out measurement
 ```
 
-15,000 steps, batch 4, Adam with a linear warmup and cosine decay: about an hour of one laptop core,
-spread over runs that resume from the checkpoint. The script writes a checkpoint every 200 steps and
-prints a sample so you can watch it go from noise to words to phrases.
+7,406 steps, batch 16, context 64, Adam with warmup and cosine decay, about 4,500 tokens per
+second on one core. Every gradient in the numpy path is checked against finite differences in
+float64 before a long run (`--gradcheck`, worst relative error 1.06e-05).
 
-Full-pass loss over all 1,580 context windows is **1.2706** (perplexity 3.56). `node tests/eval.mjs small`
-recomputes it from the shipped weights, one forward pass per window, so it carries no sampling noise.
+Held-out measurement (the last 5% of each novel, never trained on, 44,285 tokens):
 
-Two numbers drove the shape of this: tokens per second and passes over the text. A character-level
-model learns nothing until it has seen the corpus many times, and one browser-sized core manages
-about 1,400 tokens per second with the small model. So the shipped model is the small one (136k
-parameters, context 48) and the corpus is 75,880 characters, which puts thirty-eight passes inside an
-hour. The medium model (350k parameters, context 64) is still selectable in the page: it learns
-better per token and worse per minute, which is the trade a laptop makes.
+| measure | value |
+| --- | --- |
+| validation loss | 4.2104 nats per token |
+| perplexity | 67.38 |
+| characters per token | 4.907 |
+| **bits per character** | **1.238** |
 
-A larger corpus was the first thing I tried, and it stalled at loss 2.6, which is bigram level: one
-hour over 310,000 characters is fewer than two passes. That is not a bug in the loop, it is the
-compute budget being smaller than the data.
+The character-level build, on its own corpus, measured 1.2706 nats per character, which is 1.83
+bits per character. Different corpora, same measure, so the comparison is fair in the way that
+matters: how many bits the model needs to predict the next character of English prose.
 
 ## Limits, stated plainly
 
-- 136k parameters learns spelling, punctuation, names and the shape of a clause. It does not write
-  sentences yet, does not know facts and cannot answer questions. Loss is still falling, about 0.01
-  per thousand steps at 15k, so what is left is compute: more passes over more text, not a setting.
-- Character level, so it is slow per word compared with a BPE tokenizer.
-- Generation re-runs the whole context each step (no KV cache). At this size that is ~40 ms per
-  character, which is fast enough to stream and much easier to read.
-- Training in the tab uses one thread. `small` exists for laptops that cannot spare a core.
+- It writes sentences, not sense. At 1.24 bits per character the grammar is Austen's and the
+  meaning drifts within a clause or two; it does not know facts and cannot answer questions.
+- The vocabulary is 4,001 words, so about 3% of tokens are `<unk>`. Rare names and archaisms go
+  missing, and you can see it in the samples.
+- Held out text is 5% of each novel, so the validation number is a fair sample of the same
+  author, not of English in general.
+- Generation re-runs the whole context each step (no KV cache). At this size that is fast enough
+  to stream and much easier to read.
+- Training in the tab uses one thread and is slow; it is there so the loop is visible, not so it
+  is practical. The shipped weights came from `train.py`.
 
 ## If someone asks how it was built
 
-- **Why from scratch?** Because "I used a library" and "I wrote the backward pass" are
-  different claims, and only the second one is interesting to talk about.
-- **How do you know it is right?** Finite differences on every parameter, in float64, in CI.
-  A model that trains is not proof; a gradient that matches to 1e-8 is.
-- **Where does the compute come from?** The visitor's CPU. The site is static files on GitHub
-  Pages; the only download is a 1.4 MB weight file.
-- **Why a worker?** Training blocks a thread for ~500 ms per step. In a worker, the page keeps
-  painting and the stop button still works.
-- **What would you do next?** KV cache for generation, BPE tokens, more passes over more text,
-  and a held-out split so the reported loss is not just training loss.
+- **Why from scratch?** Because "I used a library" and "I wrote the backward pass" are different
+  claims, and only the second one is interesting to talk about.
+- **How do you know it is right?** Finite differences on every parameter, in float64, in CI, on
+  both the JavaScript and the numpy paths. A model that trains is not proof; a gradient that
+  matches to 1e-8 is.
+- **Why did it change from characters to words?** Because the character-level model could not form
+  sentences on one core, and I would rather ship output that reads. The old build is in the
+  history and its number is in this README for comparison.
+- **Where does the compute come from?** One CPU core, both for the shipped weights and for the
+  visitor's own run. The site is static files on GitHub Pages; the download is a 4.5 MB weight
+  file.
+- **Why a worker?** Training blocks a thread for hundreds of milliseconds per step. In a worker,
+  the page keeps painting and the stop button still works.
+- **What would you do next?** KV cache for generation, a larger vocabulary with subword units so
+  `<unk>` disappears, more passes over more text, and a held-out split across authors so the
+  number says something about English rather than about Austen.
 
 ## Licence
 

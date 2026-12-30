@@ -2,7 +2,8 @@
 import { CONFIGS, GPT, Tokenizer } from '../src/model.js';
 import { readFileSync } from 'node:fs';
 const text = readFileSync(new URL('../data/corpus.txt', import.meta.url), 'utf8');
-const tok = new Tokenizer(text);
+const manifest = JSON.parse(readFileSync(new URL('../checkpoints/kindling.json', import.meta.url), 'utf8'));
+const tok = new Tokenizer(manifest.words);
 const data = tok.encode(text);
 const cfg = CONFIGS[process.argv[2] || 'small'];
 const model = new GPT(tok.vocab, cfg, 42);

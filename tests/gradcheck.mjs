@@ -1,10 +1,10 @@
 // Finite-difference check: every analytic gradient must match the numeric one.
-import { CONFIGS, GPT, Tokenizer, makeBatch } from '../src/model.js';
+import { CONFIGS, GPT, Tokenizer, vocabFrom, makeBatch } from '../src/model.js';
 import { crossEntropy, useFloat64 } from '../src/tape.js';
 useFloat64(true);
 
 const text = 'the quick brown fox jumps over the lazy dog. '.repeat(4);
-const tok = new Tokenizer(text);
+const tok = new Tokenizer(vocabFrom(text, 40));
 const cfg = { ctx: 6, dModel: 8, nHead: 2, nLayer: 1, mlpMult: 2 };
 const model = new GPT(tok.vocab, cfg, 7);
 const data = tok.encode(text);

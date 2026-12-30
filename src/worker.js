@@ -2,7 +2,7 @@
 // Messages in: init, generate, train, stop, attention.
 // Messages out: ready, token, gen-done, step, sample, train-done, attn, error.
 
-import { CONFIGS, GPT, Tokenizer, trainStep } from './model.js';
+import { CONFIGS, GPT, Tokenizer, vocabFrom, trainStep } from './model.js';
 import { Adam, rng } from './tape.js';
 import { paramsFromBuffer } from './checkpoint.js';
 
@@ -23,7 +23,7 @@ async function loadCheckpoint() {
   if (!manifestRes.ok || !binRes.ok) throw new Error('checkpoint missing');
   const manifest = await manifestRes.json();
   const buf = new Float32Array(await binRes.arrayBuffer());
-  tok = new Tokenizer(manifest.chars.join(''));
+  tok = new Tokenizer(manifest.words);
   config = manifest.config;
   const m = new GPT(tok.vocab, config, 1);
   const filled = paramsFromBuffer(m, buf);
@@ -35,7 +35,7 @@ async function ensureCorpus() {
   if (data) return data;
   const res = await fetch(new URL('../data/corpus.txt', import.meta.url));
   const text = await res.text();
-  if (!tok) tok = new Tokenizer(text);
+  if (!tok) tok = new Tokenizer(vocabFrom(text));
   data = tok.encode(text);
   return data;
 }
@@ -132,14 +132,14 @@ function attentionInner({ text, layer, head }) {
   order.sort((a, b) => b[1] - a[1]);
   let sum = 0;
   for (const [, v] of order) sum += Math.exp(v - order[0][1]);
-  const next = order.slice(0, 8).map(([j, v]) => ({ ch: tok.chars[j], p: Math.exp(v - order[0][1]) / sum }));
+  const next = order.slice(0, 8).map(([j, v]) => ({ ch: tok.words[j], p: Math.exp(v - order[0][1]) / sum }));
   post({
     type: 'attn',
     T,
     nHead: config.nHead,
     headDim: config.dModel / config.nHead,
     probs,
-    tokens: ids.map((i) => tok.chars[i]),
+    tokens: ids.map((i) => tok.words[i]),
     next,
     head: head || 0,
     layer: layer || 0,

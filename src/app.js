@@ -164,7 +164,7 @@ function renderTokens() {
   const el = $('#attn-tokens');
   if (!attn) return;
   el.innerHTML = attn.tokens.map((t, i) => {
-    const ch = t === '\n' ? '⏎' : t === ' ' ? '·' : escapeHtml(t);
+    const ch = t === '\n\n' ? '¶' : escapeHtml(t);
     return `<b title="position ${i}">${ch}</b>`;
   }).join('');
 }

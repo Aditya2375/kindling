@@ -7,28 +7,51 @@ import {
 } from './tape.js';
 
 export const CONFIGS = {
-  small: { ctx: 48, dModel: 72, nHead: 4, nLayer: 2, mlpMult: 4 },
-  medium: { ctx: 64, dModel: 96, nHead: 4, nLayer: 3, mlpMult: 4 },
+  small: { ctx: 48, dModel: 96, nHead: 4, nLayer: 2, mlpMult: 4 },
+  medium: { ctx: 64, dModel: 128, nHead: 4, nLayer: 3, mlpMult: 4 },
 };
 
+// Words and punctuation, not characters. The vocabulary ships in the checkpoint
+// manifest, so the page encodes text exactly the way the weights were trained.
+const TOKEN_RE = /[A-Za-z]+(?:'[A-Za-z]+)*|[.,;:!?"“”‘’—–-]|\n\n/g;
+const PUNCT = /^[.,;:!?"“”‘’—–-]$/;
+
+export function tokenize(text) {
+  return String(text).match(TOKEN_RE) || [];
+}
+
+// Used only when there is no checkpoint: build a vocabulary from a corpus by
+// frequency, with the same 4,000-word budget the shipped model uses.
+export function vocabFrom(text, size = 4000) {
+  const counts = new Map();
+  for (const t of tokenize(text)) counts.set(t, (counts.get(t) || 0) + 1);
+  return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, size).map(([w]) => w).concat(['<unk>']);
+}
+
 export class Tokenizer {
-  constructor(text) {
-    const chars = Array.from(new Set(Array.from(text))).sort();
-    this.chars = chars;
-    this.vocab = chars.length;
-    this.stoi = new Map(chars.map((c, i) => [c, i]));
+  constructor(words) {
+    this.words = words;
+    this.vocab = words.length;
+    this.stoi = new Map(words.map((w, i) => [w, i]));
+    this.unk = this.stoi.has('<unk>') ? this.stoi.get('<unk>') : 0;
   }
   encode(text) {
     const out = [];
-    for (const ch of text) {
-      const id = this.stoi.get(ch);
-      if (id !== undefined) out.push(id);
+    for (const t of tokenize(text)) {
+      const id = this.stoi.get(t);
+      out.push(id === undefined ? this.unk : id);
     }
     return out;
   }
   decode(ids) {
     let s = '';
-    for (const id of ids) s += this.chars[id] ?? '';
+    for (const id of ids) {
+      const w = this.words[id];
+      if (w === undefined) continue;
+      if (w === '\n\n') s += '\n\n';
+      else if (PUNCT.test(w)) s += w;
+      else s += (s && !s.endsWith('\n') ? ' ' : '') + w;
+    }
     return s;
   }
 }
@@ -145,7 +168,7 @@ export class GPT {
       }
       ids.push(next);
       out.push(next);
-      if (onToken) onToken(tok.chars[next]);
+      if (onToken) onToken(tok.words[next]);
     }
     return { ids: out, text: tok.decode(out) };
   }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>kindling — a language model trained in your browser</title>
-<meta name="description" content="A character-level transformer written from scratch: forward pass, backward pass, Adam, sampler. No API key, no server, no framework. Train it in the tab." />
+<title>kindling — a word-level language model trained in your browser</title>
+<meta name="description" content="A word-level transformer written from scratch: forward pass, backward pass, Adam, sampler. Trained on six Austen novels, it writes sentences. No API key, no server, no framework." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
@@ -35,10 +35,11 @@
     <div>
       <h1>A language model,<br />trained in <em>this tab</em>.</h1>
       <p class="lede">
-        kindling is a character-level transformer built from nothing: the forward pass,
+        kindling is a word-level transformer built from nothing: the forward pass,
         the backward pass, Adam, the sampler. No framework, no API key, no server.
-        The weights on the right were trained on a laptop CPU, from nothing, on the
-        text of one novel. You can start a fresh run below and watch the loss fall in real time.
+        The weights on the right were trained on one CPU core, from nothing, on six
+        Austen novels — 4.05 million characters, a 4,001-word vocabulary. You can
+        start a fresh run below and watch the loss fall in real time.
       </p>
       <div class="facts">
         <span>parameters <b id="stat-params">—</b></span>
@@ -92,8 +93,8 @@
       <div>
         <h2>Gradient descent, running in a web worker.</h2>
         <p>
-          A fresh model starts with random weights and a loss near <code>4.4</code> (uniform guessing over
-          <span id="train-vocab">—</span> characters is <code>ln <span id="train-vocab2">—</span></code>). Every step reads a batch of random 48-character
+          A fresh model starts with random weights and a loss near <code>8.3</code> (uniform guessing over
+          <span id="train-vocab">—</span> words is <code>ln <span id="train-vocab2">—</span></code>). Every step reads a batch of random 48-token
           windows, computes the loss, backpropagates through every layer, and nudges each of the
           <span id="train-params">—</span> weights with Adam. Nothing is simulated.
         </p>
@@ -199,30 +200,30 @@
       <div>
         <h2>Every shape in the forward pass.</h2>
         <p>
-          A sequence of <code>T</code> tokens and a model width of <code>d = 72</code>. Read top to bottom;
+          A sequence of <code>T</code> tokens and a model width of <code>d = 128</code>. Read top to bottom;
           the backward pass walks this list in reverse, which is the entire trick.
         </p>
       </div>
     </div>
 
     <div class="panel reveal">
-      <div class="panel-head"><span>one block, small model</span><span><span class="badge ok">gradcheck: 888 weights, error 1.1e-8</span></span></div>
+      <div class="panel-head"><span>one block, small model</span><span><span class="badge ok">gradcheck: every weight, error 1.1e-8</span></span></div>
       <div class="panel-body" style="overflow-x:auto">
         <table>
           <thead><tr><th>step</th><th>operation</th><th>shape</th><th class="num">multiply-adds</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>token embedding lookup + position embedding</td><td>T × 72</td><td class="num">0</td></tr>
-            <tr><td>2</td><td>layer norm</td><td>T × 72</td><td class="num">2 · T · 72</td></tr>
-            <tr><td>3</td><td>Q, K, V projections</td><td>3 × T × 72</td><td class="num">3 · T · 72²</td></tr>
-            <tr><td>4</td><td>scaled dot product, 4 heads of 18, causal mask</td><td>4 × T × T</td><td class="num">2 · T² · 72</td></tr>
+            <tr><td>1</td><td>token embedding lookup + position embedding</td><td>T × 128</td><td class="num">0</td></tr>
+            <tr><td>2</td><td>layer norm</td><td>T × 128</td><td class="num">2 · T · 128</td></tr>
+            <tr><td>3</td><td>Q, K, V projections</td><td>3 × T × 128</td><td class="num">3 · T · 128²</td></tr>
+            <tr><td>4</td><td>scaled dot product, 4 heads of 32, causal mask</td><td>4 × T × T</td><td class="num">2 · T² · 128</td></tr>
             <tr><td>5</td><td>softmax over each row</td><td>4 × T × T</td><td class="num">4 · T²</td></tr>
-            <tr><td>6</td><td>weighted sum of values</td><td>T × 72</td><td class="num">T² · 72</td></tr>
-            <tr><td>7</td><td>output projection + residual add</td><td>T × 72</td><td class="num">T · 72²</td></tr>
-            <tr><td>8</td><td>layer norm, then 72 → 288</td><td>T × 288</td><td class="num">T · 72 · 288</td></tr>
-            <tr><td>9</td><td>GELU</td><td>T × 288</td><td class="num">~6 · T · 288</td></tr>
-            <tr><td>10</td><td>288 → 72, residual add</td><td>T × 72</td><td class="num">T · 288 · 72</td></tr>
-            <tr><td>11</td><td>final layer norm, tied head</td><td>T × 83</td><td class="num">T · 72 · 83</td></tr>
-            <tr><td>12</td><td>cross entropy against the next character</td><td>1</td><td class="num">T · 83</td></tr>
+            <tr><td>6</td><td>weighted sum of values</td><td>T × 128</td><td class="num">T² · 128</td></tr>
+            <tr><td>7</td><td>output projection + residual add</td><td>T × 128</td><td class="num">T · 128²</td></tr>
+            <tr><td>8</td><td>layer norm, then 128 → 512</td><td>T × 512</td><td class="num">T · 128 · 512</td></tr>
+            <tr><td>9</td><td>GELU</td><td>T × 512</td><td class="num">~6 · T · 512</td></tr>
+            <tr><td>10</td><td>512 → 128, residual add</td><td>T × 128</td><td class="num">T · 512 · 128</td></tr>
+            <tr><td>11</td><td>final layer norm, tied head</td><td>T × 4001</td><td class="num">T · 128 · 4001</td></tr>
+            <tr><td>12</td><td>cross entropy against the next word</td><td>1</td><td class="num">T · 4001</td></tr>
           </tbody>
         </table>
       </div>
@@ -237,23 +238,23 @@
       <div class="step">
         <div class="n">what it costs</div>
         <h3>Zero rupees</h3>
-        <p>Static files on GitHub Pages. Training happens on the visitor's CPU. The only download is a 540 KB weight file.</p>
+        <p>Static files on GitHub Pages. Training happens on the visitor's CPU. The only download is a 4.5 MB weight file.</p>
       </div>
       <div class="step">
         <div class="n">what it cannot do</div>
-        <h3>It is 135,864 weights</h3>
-        <p>It learns spelling, punctuation, sentence shape and the rhythm of the novel it read. It does not reason, answer questions, or know facts. That is the honest ceiling at this size.</p>
+        <h3>It is 1,115,392 weights</h3>
+        <p>It has learned Austen's grammar, her punctuation and the shape of her sentences. It does not reason, answer questions or know facts, and at 1.2 bits per character its meaning drifts. That is the honest ceiling at this size.</p>
       </div>
       <div class="step">
         <div class="n">how it is checked</div>
         <h3>Finite differences</h3>
-        <p>Every analytic gradient is compared against a numeric one: <code>(L(w+ε) − L(w−ε)) / 2ε</code> in float64. 888 weights, worst error 1.1e-8. It runs in CI on every push.</p>
+        <p>Every analytic gradient is compared against a numeric one: <code>(L(w+ε) − L(w−ε)) / 2ε</code> in float64, worst error 1.1e-8. It runs in CI on every push.</p>
       </div>
     </div>
   </section>
 
   <footer>
-    <div>Corpus: the first chapters of <em>Pride and Prejudice</em>, Project Gutenberg, public domain.</div>
+    <div>Corpus: six novels by Jane Austen, Project Gutenberg, public domain.</div>
     <div><a href="https://github.com/Aditya2375/kindling">source</a> · MIT · built by Aditya Kulkarni</div>
   </footer>
 
