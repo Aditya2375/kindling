@@ -68,6 +68,7 @@ function handleGenerate({ prompt, temp, topK, max, target }) {
   const t0 = performance.now();
   let count = 0;
   let prev = '';
+  let tight = false;
   const { text } = model.generate(tok, prompt, {
     maxTokens: max,
     temp,
@@ -76,8 +77,14 @@ function handleGenerate({ prompt, temp, topK, max, target }) {
       count++;
       // The page streams token by token, so the spacing rules the decoder
       // applies have to travel with each token.
-      const punct = /^[.,;:!?"\u201c\u201d\u2018\u2019\u2014\u2013-]$/.test(word);
-      const piece = (word === '\n\n' || punct) ? word : (prev === '' || prev === '\n\n' ? word : ' ' + word);
+      const closing = /^[.,;:!?"\u201d\u2019\u2014\u2013-]$/.test(word);
+      const opening = /^[\u201c\u2018(]$/.test(word);
+      let piece;
+      if (word === '\n\n') piece = word;
+      else if (closing) piece = word;
+      else if (opening) piece = (prev === '' || prev === '\n\n' ? '' : ' ') + word;
+      else piece = (tight || prev === '' || prev === '\n\n' ? '' : ' ') + word;
+      tight = opening;
       prev = word;
       post({ type: 'token', ch: piece, target });
     },
