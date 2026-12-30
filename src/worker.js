@@ -67,13 +67,19 @@ function handleGenerate({ prompt, temp, topK, max, target }) {
   if (!model) return;
   const t0 = performance.now();
   let count = 0;
+  let prev = '';
   const { text } = model.generate(tok, prompt, {
     maxTokens: max,
     temp,
     topK,
-    onToken: (ch) => {
+    onToken: (word) => {
       count++;
-      post({ type: 'token', ch, target });
+      // The page streams token by token, so the spacing rules the decoder
+      // applies have to travel with each token.
+      const punct = /^[.,;:!?"\u201c\u201d\u2018\u2019\u2014\u2013-]$/.test(word);
+      const piece = (word === '\n\n' || punct) ? word : (prev === '' || prev === '\n\n' ? word : ' ' + word);
+      prev = word;
+      post({ type: 'token', ch: piece, target });
     },
   });
   post({ type: 'gen-done', ms: performance.now() - t0, tokens: count, text, target });
