@@ -229,7 +229,7 @@ worker.onmessage = (ev) => {
       if (msg.trainedStep) {
         const caption = document.getElementById('hero-caption');
         if (caption) {
-          caption.textContent = `sampled at loss ${Number(msg.trainedLoss).toFixed(2)} after ${fmt(msg.trainedStep)} steps: it has learned words, names and punctuation, not sentences. Start a longer run below.`;
+          caption.textContent = `sampled at loss ${Number(msg.trainedLoss).toFixed(2)} after ${fmt(msg.trainedStep)} steps: the grammar and punctuation are Austen's, the meaning drifts after a clause or two. Start a longer run below.`;
         }
         const chars = msg.trainedChars ? `${fmt(msg.trainedChars)}-character` : '';
         $('#trained-note').textContent =
