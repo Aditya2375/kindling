@@ -31,7 +31,7 @@
       <a href="#inside">inside</a>
       <a href="#arithmetic">arithmetic</a>
     </nav>
-    <div class="status" id="status"><span class="dot"></span>loading weights</div>
+    <div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span>loading weights</div>
   </header>
 
   <section class="hero" style="border:0;padding-top:76px">
@@ -85,7 +85,7 @@
           </div>
           <button id="gen-btn" disabled>generate</button>
         </div>
-        <div class="output" id="gen-output"><span class="ghost" id="gen-echo"></span><span id="gen-stream"></span></div>
+        <div class="output" id="gen-output" aria-live="polite"><span class="ghost" id="gen-echo"></span><span id="gen-stream"></span></div>
       </div>
     </div>
   </section>
@@ -139,7 +139,7 @@
           <button id="stop-btn" class="ghost" disabled>stop</button>
         </div>
         <div class="chart-wrap">
-          <canvas id="loss-chart" height="220" style="height:220px"></canvas>
+          <canvas id="loss-chart" height="220" style="height:220px" role="img" aria-label="Training loss over steps"></canvas>
           <div class="chart-axis"><span>step 0</span><span id="axis-end">step —</span></div>
         </div>
         <div class="metrics">
@@ -177,7 +177,7 @@
           <span><select id="head" style="padding:3px 6px;font-size:11px"></select> of <span id="head-count">—</span></span>
         </div>
         <div class="panel-body">
-          <canvas id="attn-canvas" style="width:100%"></canvas>
+          <canvas id="attn-canvas" style="width:100%" role="img" aria-label="Attention weights of the last block: rows are tokens, columns are the tokens each one can see"></canvas>
           <div class="attn-legend"><span>0</span><span class="bar"></span><span>1</span></div>
           <div class="token-strip" id="attn-tokens"></div>
         </div>
